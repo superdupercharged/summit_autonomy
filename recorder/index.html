@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Summit Recorder</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0d0d0d; color: #ddd; font: 16px system-ui, sans-serif; }
+  .view { position: relative; background: #000; }
+  .view img { display: block; width: 100%; height: auto; min-height: 30vh; object-fit: contain; }
+  .badge { position: absolute; top: 10px; left: 10px; padding: 4px 10px; border-radius: 6px;
+           background: #c00; color: #fff; font-weight: 700; display: none; }
+  .badge.on { display: block; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+  .bar { display: flex; gap: 10px; padding: 12px; }
+  button { flex: 1; font-size: 22px; font-weight: 700; padding: 22px 0; border: 0; border-radius: 14px;
+           color: #fff; touch-action: manipulation; }
+  button:disabled { opacity: .3; }
+  #start { background: #c62828; }
+  #stop { background: #455a64; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0 12px; font-size: 14px; }
+  .stats div { background: #1b1b1b; border-radius: 8px; padding: 8px; }
+  .stats b { display: block; font-size: 18px; color: #fff; font-variant-numeric: tabular-nums; }
+  #err { color: #ff6b6b; padding: 8px 12px; min-height: 1em; }
+  h2 { font-size: 15px; margin: 14px 12px 6px; color: #999; }
+  ul { list-style: none; margin: 0; padding: 0 12px 30px; font-size: 14px; }
+  li { padding: 8px 0; border-bottom: 1px solid #222; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<div class="view">
+  <img id="cam" src="stream.mjpg" alt="camera">
+  <div class="badge" id="badge">● REC <span id="t">0:00</span></div>
+</div>
+<div class="bar">
+  <button id="start">● START</button>
+  <button id="stop" disabled>■ STOP</button>
+</div>
+<div id="err"></div>
+<div class="stats">
+  <div>Kamera fps<b id="fps">–</b></div>
+  <div>Aufnahme<b id="mb">–</b></div>
+  <div>Frei<b id="free">–</b></div>
+  <div>Restzeit<b id="left">–</b></div>
+  <div>Frames<b id="frames">–</b></div>
+  <div>CPU<b id="temp">–</b></div>
+</div>
+<h2>Aufnahmen</h2>
+<ul id="clips"></ul>
+<div class="bar"><button id="off" style="background:#222;font-size:16px;padding:14px 0">⏻ Pi ausschalten</button></div>
+<script>
+const $ = id => document.getElementById(id);
+const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+let busy = false;
+
+function show(s) {
+  $("start").disabled = s.recording || busy;
+  $("stop").disabled = !s.recording || busy;
+  $("badge").classList.toggle("on", s.recording);
+  $("t").textContent = fmt(s.elapsed);
+  $("fps").textContent = s.fps || "keine Frames";
+  $("mb").textContent = s.recording ? `${s.mb} MB` : "–";
+  $("free").textContent = `${s.free_gb} GB`;
+  $("left").textContent = s.minutes_left != null ? `${s.minutes_left} min` : "–";
+  $("frames").textContent = s.recording ? s.frames : "–";
+  $("temp").textContent = s.temp_c != null ? `${s.temp_c} °C` : "–";
+  $("err").textContent = s.error || "";
+}
+
+async function poll() {
+  try {
+    show(await (await fetch("status")).json());
+  } catch (e) {
+    $("err").textContent = "Keine Verbindung zum Pi …";
+  }
+}
+
+async function clips() {
+  try {
+    const list = await (await fetch("clips")).json();
+    $("clips").innerHTML = list.map(c =>
+      `<li><span>${c.name}</span><span>${c.mb} MB · ${c.frames} fr</span></li>`).join("") ||
+      "<li>noch keine</li>";
+  } catch (e) {}
+}
+
+async function act(path) {
+  busy = true;
+  $("start").disabled = $("stop").disabled = true;
+  try {
+    show(await (await fetch(path, { method: "POST" })).json());
+  } finally {
+    busy = false;
+    poll();
+    clips();
+  }
+}
+
+$("start").onclick = () => act("start");
+$("stop").onclick = () => act("stop");
+// reconnect the preview if the stream drops (Wi-Fi blip)
+$("cam").onerror = () => setTimeout(() => { $("cam").src = "stream.mjpg?" + Date.now(); }, 1500);
+$("off").onclick = async () => {
+  if (!confirm("Pi herunterfahren? Laufende Aufnahme wird gespeichert.")) return;
+  await fetch("shutdown", { method: "POST" });
+  document.body.innerHTML = "<p style='padding:20px'>Pi fährt herunter. Nach ca. 15 s (grüne LED aus) kann der Akku ab.</p>";
+};
+setInterval(poll, 1000);
+poll();
+clips();
+</script>
+</body>
+</html>

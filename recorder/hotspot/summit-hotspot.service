@@ -1,0 +1,11 @@
+[Unit]
+Description=Summit fallback Wi-Fi hotspot (own AP when home Wi-Fi is not in range)
+After=systemd-networkd.service netplan-wpa-wlan0.service
+
+[Service]
+ExecStart=/usr/local/sbin/summit-hotspot.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
