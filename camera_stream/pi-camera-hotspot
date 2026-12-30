@@ -1,0 +1,61 @@
+#!/bin/bash
+# Control the Pi's own Wi-Fi for the camera page.
+#   on     switch to the Pi's own Wi-Fi now
+#   off    leave it and return to a known Wi-Fi
+#   info   show name, password, address and a QR code to join
+#   watch  (used by systemd) switch it on whenever no known Wi-Fi is reachable
+set -euo pipefail
+export LC_ALL=C
+
+CON=summit-camera
+IFACE=${IFACE:-wlan0}
+WAIT_S=${WAIT_S:-45}
+POLL_S=${POLL_S:-5}
+
+connected() {
+  [[ "$(nmcli -g GENERAL.STATE device show "$IFACE" 2>/dev/null)" == 100* ]]
+}
+
+watch() {
+  local down_since=$SECONDS
+  # HOTSPOT=always: never join a known Wi-Fi at boot.
+  if [[ "${HOTSPOT:-auto}" == always ]]; then
+    until nmcli connection up "$CON"; do sleep "$POLL_S"; done
+  fi
+  while true; do
+    if connected; then
+      down_since=$SECONDS
+    elif (( SECONDS - down_since >= WAIT_S )); then
+      echo "no known Wi-Fi for ${WAIT_S}s, starting $CON"
+      nmcli connection up "$CON" || echo "could not start $CON, will retry"
+      down_since=$SECONDS
+    fi
+    sleep "$POLL_S"
+  done
+}
+
+info() {
+  local ssid psk
+  ssid=$(nmcli -g 802-11-wireless.ssid connection show "$CON")
+  psk=$(nmcli -s -g 802-11-wireless-security.psk connection show "$CON")
+  echo "WLAN:      $ssid"
+  echo "Passwort:  $psk"
+  echo "Webseite:  http://10.42.0.1"
+  if command -v qrencode >/dev/null; then
+    echo "Mit der Handy-Kamera scannen, um dem WLAN beizutreten:"
+    qrencode -t ansiutf8 "WIFI:T:WPA;S:$ssid;P:$psk;;"
+  fi
+}
+
+if [[ $EUID -ne 0 ]]; then
+  echo "Bitte mit sudo ausführen." >&2
+  exit 1
+fi
+case "${1:-}" in
+  on) nmcli connection up "$CON" ;;
+  # NetworkManager then reconnects to a known Wi-Fi by itself.
+  off) nmcli connection down "$CON" ;;
+  info) info ;;
+  watch) watch ;;
+  *) sed -n '2,6p' "$0"; exit 2 ;;
+esac

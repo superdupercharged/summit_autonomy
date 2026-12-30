@@ -1,0 +1,16 @@
+[Unit]
+Description=Summit camera live page
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+User=summit-camera
+SupplementaryGroups=video
+EnvironmentFile=/etc/default/summit-camera
+ExecStart=/usr/bin/python3 /opt/summit-camera/camera_stream.py $CAMERA_ARGS
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

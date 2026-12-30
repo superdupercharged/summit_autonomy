@@ -1,0 +1,13 @@
+[Unit]
+Description=Summit camera Wi-Fi when no known Wi-Fi is reachable
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+EnvironmentFile=/etc/default/summit-camera-hotspot
+ExecStart=/usr/local/sbin/pi-camera-hotspot watch
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

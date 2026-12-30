@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Summit Kamera</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; font: 16px system-ui, sans-serif; }
+  img { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #msg { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+         width: max-content; max-width: 85vw; padding: 10px 16px; border-radius: 12px; background: #b3261e; text-align: center; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<img id="video" alt="Live-Bild der Kamera" hidden>
+<div id="msg" role="status">Verbinde …</div>
+<script>
+  const video = document.getElementById("video");
+  const msg = document.getElementById("msg");
+  let playing = false;
+
+  function show(text) { msg.textContent = text; msg.hidden = !text; }
+
+  function play() {
+    // A new URL forces the browser to open a new stream.
+    video.src = "/stream.mjpg?t=" + Date.now();
+    video.hidden = false;
+    playing = true;
+  }
+
+  function stop(text) { playing = false; video.hidden = true; video.removeAttribute("src"); show(text); }
+
+  async function check() {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 3000);
+    try {
+      const status = await (await fetch("/status", { cache: "no-store", signal: abort.signal })).json();
+      if (document.hidden) return;
+      if (status.live) { if (!playing) play(); show(""); }
+      else stop(status.error || "Kamera startet …");
+    } catch {
+      stop("Keine Verbindung zum Pi. Bist du noch in seinem WLAN?");
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function loop() { await check(); setTimeout(loop, 2000); }
+
+  video.addEventListener("error", () => { playing = false; });
+  // Phones freeze the stream in the background, so reopen it on return.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stop("Verbinde …"); else check();
+  });
+  loop();
+</script>
+</body>
+</html>

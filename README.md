@@ -19,5 +19,8 @@ Autonomy stack for a **Traxxas Summit 1/10 RC truck** that drives on German side
 ## Status (2026-12-18)
 Planning complete, no code yet, no shortlisted hardware purchased. Next step: record sidewalk clips from RC height and validate mimic.onnx offline on Heavy.
 
+## Camera live page
+Watch the Pi camera on a phone over the Pi's own Wi-Fi: see [camera_stream](camera_stream/README.md) (German).
+
 ## Documentation
 See **[PROJECT_RECAP.md](PROJECT_RECAP.md)** for the full handoff: hardware decisions, Hailo benchmarks, papers and repos, shopping shortlist, roadmap and open decisions.
